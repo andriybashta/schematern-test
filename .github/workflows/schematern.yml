@@ -1,0 +1,44 @@
+name: SchemaTern
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schematern-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: API compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out both revisions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare the OpenAPI contract
+        id: guard
+        uses: andriybashta/schematern@82fdeee66b8dd317703f6f92ec5f2d3c4b0d4aec
+        with:
+          specs: api.yaml
+          fetch-base: 'false'
+
+      - name: Show the compatibility result
+        if: always() && steps.guard.outputs.report != ''
+        shell: bash
+        env:
+          REPORT: ${{ steps.guard.outputs.report }}
+          SARIF: ${{ steps.guard.outputs.sarif }}
+          MARKDOWN: ${{ steps.guard.outputs.markdown }}
+          RESULT: ${{ steps.guard.outputs.exit }}
+        run: |
+          set -euo pipefail
+          test -s "$MARKDOWN"
+          jq -e '.version == "2.1.0"' "$SARIF" > /dev/null
+          jq -e --arg result "$RESULT" '(.exit | tostring) == $result and (.exit == 0 or .exit == 1)' "$REPORT" > /dev/null
+          jq -c '{exit, breaking, safe, waived, changes: [.findings[] | {rule, pointer}]}' "$REPORT"
+          jq -r '"### SchemaTern\n\nBreaking: \(.breaking) · Compatible: \(.safe) · Waived: \(.waived)"' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
