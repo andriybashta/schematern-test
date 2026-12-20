@@ -15,3 +15,9 @@ paths:
       responses:
         '200':
           description: Items in stock
+  /orders:
+    get:
+      operationId: listOrders
+      responses:
+        '200':
+          description: Customer orders
