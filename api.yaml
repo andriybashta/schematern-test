@@ -9,9 +9,3 @@ paths:
       responses:
         '200':
           description: Service is available
-  /items:
-    get:
-      operationId: listItems
-      responses:
-        '200':
-          description: Items in stock
